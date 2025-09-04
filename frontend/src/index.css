@@ -1,0 +1,89 @@
+      :where([class^="ri-"])::before {
+          content: "\f3c2";
+      }
+
+      .glassmorphism {
+          background: rgba(0, 0, 0, 0.1);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .hero-slide {
+          opacity: 0;
+          transform: translateX(100%);
+          transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .hero-slide.active {
+          opacity: 1;
+          transform: translateX(0);
+      }
+
+      .hero-slide.prev {
+          transform: translateX(-100%);
+      }
+
+      .parallax-bg {
+          background-attachment: fixed;
+          background-position: center;
+          background-repeat: no-repeat;
+          background-size: cover;
+      }
+
+      .gradient-overlay {
+          background: linear-gradient(135deg, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.3) 100%);
+      }
+
+      .star-rating {
+          color: #fbbf24;
+      }
+
+      .nav-link {
+          position: relative;
+          transition: all 0.3s ease;
+      }
+
+      .nav-link::after {
+          content: '';
+          position: absolute;
+          bottom: -4px;
+          left: 0;
+          width: 0;
+          height: 2px;
+          background: #dc2626;
+          transition: width 0.3s ease;
+      }
+
+      .nav-link:hover::after {
+          width: 100%;
+      }
+
+      /* Ẩn thanh scroll trên toàn bộ trang */
+      body {
+          overflow-y: scroll;
+          /* vẫn cho phép cuộn */
+      }
+
+      body::-webkit-scrollbar {
+          display: none;
+          /* Chrome, Safari, Opera */
+      }
+
+      @keyframes progress {
+          0% {
+              width: 0%;
+          }
+
+          50% {
+              width: 50%;
+          }
+
+          100% {
+              width: 100%;
+          }
+      }
+
+      .animate-progress {
+          animation: progress 1.5s ease-in-out infinite;
+      }
