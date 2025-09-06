@@ -35,7 +35,7 @@ export const createMomoPayment = async (req, res) => {
 
     const orderInfo = "Thanh toán đặt vé phim qua MoMo";
     const redirectUrl = "http://localhost:5173/PaymentResult";
-    const ipnUrl = "https://5fe76485ddf7.ngrok-free.app/momo-ipn";
+    const ipnUrl = "https://b208f2b0ef4a.ngrok-free.app/momo-ipn";
 
     const rawSignature =
       "accessKey=" + accessKey +

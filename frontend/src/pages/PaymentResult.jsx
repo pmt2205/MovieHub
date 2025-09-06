@@ -33,8 +33,7 @@ const PaymentResult = () => {
           setBooking(bookRes.data);
 
           if (resultCode === "0") {
-            // ✅ confirm booking
-            await axios.put(`${backendUrl}/booking/${bookingId}`);
+            await axios.put(`${backendUrl}/booking/${bookingId}/confirm`);
           }
         }
       } catch (err) {

@@ -5,21 +5,25 @@ import { AppContent } from '../context/AppContext';
 import Header from './Header';
 import Footer from './Footer';
 import ShowtimeList from './ShowtimeList';
-import { FaUser, FaClock, FaCalendarAlt, FaTicketAlt } from 'react-icons/fa';
+import { FaUser, FaClock, FaCalendarAlt, FaTicketAlt, FaStar } from 'react-icons/fa';
 
 const MovieDetail = () => {
     const { id } = useParams();
     const { backendUrl } = useContext(AppContent);
     const [movie, setMovie] = useState(null);
     const [showtimes, setShowtimes] = useState([]);
+    const [reviews, setReviews] = useState([]);
+    const [rating, setRating] = useState(0);
+    const [comment, setComment] = useState("");
 
+    // lấy phim + suất chiếu
     useEffect(() => {
         const fetchMovieAndShowtimes = async () => {
             try {
-                const movieRes = await axios.get(`${backendUrl}/movie/${id}`);
+                const movieRes = await axios.get(`${backendUrl}/movie/${id}`, { withCredentials: true });
                 setMovie(movieRes.data);
 
-                const showtimeRes = await axios.get(`${backendUrl}/showtime/movie/${id}`);
+                const showtimeRes = await axios.get(`${backendUrl}/showtime/movie/${id}`, { withCredentials: true });
                 setShowtimes(showtimeRes.data);
             } catch (err) {
                 console.error("Lỗi khi fetch dữ liệu:", err);
@@ -28,7 +32,42 @@ const MovieDetail = () => {
         fetchMovieAndShowtimes();
     }, [id, backendUrl]);
 
-    if (!movie) return <div className="bg-gray-900 min-h-screen flex items-center justify-center"><p className="text-white text-lg animate-pulse">Đang tải...</p></div>;
+    // lấy review
+    useEffect(() => {
+        const fetchReviews = async () => {
+            try {
+                const res = await axios.get(`${backendUrl}/review/${id}`, { withCredentials: true });
+                setReviews(res.data.reviews);
+            } catch (err) {
+                console.error("Lỗi khi fetch review:", err);
+            }
+        };
+        fetchReviews();
+    }, [id, backendUrl]);
+
+    // gửi review
+    const submitReview = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await axios.post(`${backendUrl}/review`, {
+                movieId: id,   // 🔑 chỉ gửi movieId
+                rating,
+                comment,
+            }, { withCredentials: true });
+
+            setReviews([res.data.review, ...reviews]); // thêm review mới lên đầu
+            setRating(0);
+            setComment("");
+        } catch (err) {
+            alert(err.response?.data?.message || "Lỗi khi gửi review");
+        }
+    };
+
+    if (!movie) {
+        return <div className="bg-gray-900 min-h-screen flex items-center justify-center">
+            <p className="text-white text-lg animate-pulse">Đang tải...</p>
+        </div>;
+    }
 
     return (
         <div className="bg-gray-900 min-h-screen text-gray-100">
@@ -95,9 +134,7 @@ const MovieDetail = () => {
                                         <div key={index} className="text-center group">
                                             <div className="relative w-24 h-24 mx-auto mb-2 rounded-full overflow-hidden border-2 border-transparent group-hover:border-purple-500 transition-colors duration-300">
                                                 <img
-                                                    src={`https://readdy.ai/api/search-image?query=${encodeURIComponent(
-                                                        actor + ' actor professional headshot clean background'
-                                                    )}&width=150&height=150&orientation=squarish`}
+                                                    src={`https://toppng.com/uploads/preview/shizuka-smiling-so-cute-shizuka-doraemo-11562870151vviwnmqqpl.png`}
                                                     alt={actor}
                                                     className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-300"
                                                 />
@@ -112,8 +149,59 @@ const MovieDetail = () => {
                 </div>
             </section>
 
-            <ShowtimeList showtimes={showtimes} groupBy='cinema' />
+            {/* REVIEW */}
+            <section className="max-w-4xl mx-auto px-4 py-12">
+                <h2 className="text-3xl font-bold mb-6 text-purple-400">Đánh giá của khán giả</h2>
 
+                {/* Form review */}
+                <form onSubmit={submitReview} className="mb-8 bg-gray-800 p-6 rounded-xl shadow">
+                    <div className="flex items-center space-x-2 mb-4">
+                        {[1, 2, 3, 4, 5].map(star => (
+                            <FaStar
+                                key={star}
+                                className={`cursor-pointer text-2xl ${star <= rating ? "text-yellow-400" : "text-gray-500"}`}
+                                onClick={() => setRating(star)}
+                            />
+                        ))}
+                    </div>
+                    <textarea
+                        value={comment}
+                        onChange={(e) => setComment(e.target.value)}
+                        placeholder="Viết nhận xét..."
+                        className="w-full p-3 rounded-lg bg-gray-700 text-white mb-4"
+                        rows={3}
+                    />
+                    <button type="submit" className="px-5 py-2 bg-purple-600 rounded-lg font-semibold hover:bg-purple-700 transition">
+                        Gửi đánh giá
+                    </button>
+                </form>
+
+                {/* List review */}
+                <div className="space-y-6">
+                    {reviews.length === 0 && <p className="text-gray-400">Chưa có đánh giá nào.</p>}
+                    {reviews.map((r, i) => (
+                        <div key={i} className="bg-gray-800 p-4 rounded-lg shadow">
+                            <div className="flex items-center space-x-3 mb-2">
+                                <img
+                                    src={`${backendUrl}${r.user.avatar}`}
+                                    alt=""
+                                    className="w-10 h-10 object-cover rounded-full"
+                                />
+                                <p className="font-semibold text-white">{r.user?.name}</p>
+                            </div>
+                            <div className="flex items-center mb-2">
+                                {[1, 2, 3, 4, 5].map(star => (
+                                    <FaStar key={star} className={`text-sm ${star <= r.rating ? "text-yellow-400" : "text-gray-600"}`} />
+                                ))}
+                            </div>
+                            <p className="text-gray-300">{r.comment}</p>
+                            <p className="text-xs text-gray-500 mt-2">{new Date(r.createdAt).toLocaleString()}</p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            <ShowtimeList showtimes={showtimes} groupBy="cinema" />
             <Footer />
         </div>
     );

@@ -66,14 +66,14 @@ const Header = () => {
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <span className="hidden md:inline-block font-medium">{user.fullName || user.username}</span>
+                    <span className="hidden md:inline-block font-medium">{user.name || user.username}</span>
                     <FaChevronDown className={`text-sm transform transition-transform ${showDropdown ? 'rotate-180' : 'rotate-0'}`} />
                   </button>
 
                   {showDropdown && (
                     <div className="absolute right-0 mt-2 w-48 bg-gray-800 rounded-xl shadow-xl border border-gray-700 overflow-hidden z-50 animate-fade-in-down">
                       <div className="px-4 py-3 border-b border-gray-700">
-                        <p className="text-sm font-semibold text-white">{user.fullName || user.username}</p>
+                        <p className="text-sm font-semibold text-white">{user.name || user.username}</p>
                         <p className="text-xs text-gray-400 truncate">{user.email}</p>
                       </div>
                       <a

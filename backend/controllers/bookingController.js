@@ -2,167 +2,53 @@ import bookingModel from "../models/bookingModel.js"
 import showtimeModel from "../models/showtimeModel.js";
 
 export const getBooking = async (req, res) => {
-    try {
-        const data = await bookingModel.find().populate('user', 'name email phone')
-            .populate({
-                path: 'showtime',
-                populate: {
-                    path: 'movie cinema',
-                    select: 'title name location'
-                }
-            });
-        res.status(200).json(data);
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
+  try {
+    const data = await bookingModel.find().populate('user', 'name email phone')
+      .populate({
+        path: 'showtime',
+        populate: {
+          path: 'movie cinema',
+          select: 'title name location'
+        }
+      });
+    res.status(200).json(data);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
 }
 
 export const getBookingById = async (req, res) => {
-    try {
-        const data = await bookingModel.findById(req.params.id)
-            .populate('user', 'name email')
-            .populate({
-                path: 'showtime',
-                populate: { path: 'movie cinema', select: 'title name posterUrl' }
-            });
+  try {
+    const data = await bookingModel.findById(req.params.id)
+      .populate('user', 'name email')
+      .populate({
+        path: 'showtime',
+        populate: { path: 'movie cinema', select: 'title name posterUrl' }
+      });
 
-        if (!data) return res.status(404).json({ message: 'Không tìm thấy booking' });
+    if (!data) return res.status(404).json({ message: 'Không tìm thấy booking' });
 
-        res.json(data);
-    } catch (error) {
-        res.status(500).json({ message: 'Lỗi server', error: error.message });
-    }
+    res.json(data);
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi server', error: error.message });
+  }
 }
 
 export const getBookingByUser = async (req, res) => {
-    try {
-        const data = await bookingModel.find({ user: req.params.id })
-            .sort({ createdAt: -1 })
-            .populate({
-                path: 'showtime',
-                populate: { path: 'movie cinema', select: 'title name' }
-            });
+  try {
+    const data = await bookingModel.find({ user: req.params.id })
+      .sort({ createdAt: -1 })
+      .populate({
+        path: 'showtime',
+        populate: { path: 'movie cinema', select: 'title name' }
+      });
 
-        res.json(data);
-    } catch (error) {
-        res.status(500).json({ message: 'Lỗi server', error: error.message });
-    }
+    res.json(data);
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi server', error: error.message });
+  }
 }
 
-export const createBooking = async (req, res) => {
-  try {
-    const { user, showtime, seats, totalPrice } = req.body;
-
-    if (!user || !showtime || !seats || seats.length === 0) {
-      return res.status(400).json({ message: "Thông tin không hợp lệ" });
-    }
-
-    const showtimeDoc = await showtimeModel.findById(showtime);
-    if (!showtimeDoc) {
-      return res.status(404).json({ message: "Không tìm thấy lịch chiếu" });
-    }
-
-    // Tạo map để kiểm tra nhanh
-    const seatMap = new Map();
-    showtimeDoc.seats.forEach(seat => {
-      seatMap.set(seat.seatNumber, seat);
-    });
-
-    const invalidSeats = [];
-    const alreadyBookedSeats = [];
-
-    for (const seat of seats) {
-      const seatInfo = seatMap.get(seat);
-      if (!seatInfo) {
-        invalidSeats.push(seat);
-      } else if (seatInfo.isBooked) {
-        alreadyBookedSeats.push(seat);
-      }
-    }
-
-    if (invalidSeats.length > 0) {
-      return res
-        .status(400)
-        .json({ message: `Ghế không tồn tại: ${invalidSeats.join(", ")}` });
-    }
-
-    if (alreadyBookedSeats.length > 0) {
-      return res
-        .status(400)
-        .json({ message: `Ghế đã được đặt: ${alreadyBookedSeats.join(", ")}` });
-    }
-
-    // Đánh dấu ghế đã được giữ
-    showtimeDoc.seats.forEach(seat => {
-      if (seats.includes(seat.seatNumber)) {
-        seat.isBooked = true;
-      }
-    });
-
-    showtimeDoc.markModified("seats");
-    await showtimeDoc.save();
-
-    // ✅ Lưu booking với status "booked"
-    const booking = new bookingModel({
-      user,
-      showtime,
-      seats,
-      totalPrice,
-      status: "booked"
-    });
-
-    await booking.save();
-
-    // ⏳ Sau 5 phút nếu chưa thanh toán thì rollback
-    setTimeout(async () => {
-      try {
-        const currentBooking = await bookingModel.findById(booking._id);
-        if (currentBooking && currentBooking.status !== "paid") {
-          // Trả lại ghế
-          const st = await showtimeModel.findById(currentBooking.showtime);
-          if (st) {
-            st.seats.forEach(seat => {
-              if (currentBooking.seats.includes(seat.seatNumber)) {
-                seat.isBooked = false;
-              }
-            });
-            st.markModified("seats");
-            await st.save();
-          }
-
-          // Cập nhật booking thành cancelled
-          currentBooking.status = "cancelled";
-          await currentBooking.save();
-
-          console.log(`⏰ Booking ${booking._id} đã bị hủy do quá hạn thanh toán.`);
-        }
-      } catch (err) {
-        console.error("Lỗi khi hủy booking:", err);
-      }
-    }, 1 * 60 * 1000); // 5 phút
-
-    res.status(201).json({ message: "Đặt vé thành công", booking });
-  } catch (error) {
-    console.error("Lỗi đặt vé:", error);
-    res.status(500).json({ message: "Lỗi server", error: error.message });
-  }
-};
-
-export const updateBooking = async (req, res) => {
-    try {
-        const { status } = req.body;
-        const booking = await bookingModel.findById(req.params.id);
-        if (!booking) {
-            return res.status(404).json({ message: 'Booking không tồn tại' });
-        }
-        booking.status = status;
-        await booking.save();
-
-        res.json({ message: `Đã cập nhật trạng thái booking: ${status}`, booking });
-    } catch (error) {
-        res.status(500).json({ message: 'Lỗi server', error: error.message });
-    }
-};
 
 export const reserveSeats = async (req, res) => {
   try {
@@ -209,7 +95,7 @@ export const reserveSeats = async (req, res) => {
       showtime,
       seats,
       totalPrice,
-      status: "booked" // pending
+      status: "booked"
     });
     await booking.save();
 
@@ -218,7 +104,6 @@ export const reserveSeats = async (req, res) => {
       try {
         const currentBooking = await bookingModel.findById(booking._id);
         if (currentBooking && currentBooking.status === "booked") {
-          // Trả lại ghế
           const st = await showtimeModel.findById(currentBooking.showtime);
           if (st) {
             st.seats.forEach(seat => {
@@ -228,19 +113,18 @@ export const reserveSeats = async (req, res) => {
             });
             await st.save();
           }
-
           currentBooking.status = "cancelled";
           await currentBooking.save();
-          console.log(`⏰ Booking ${booking._id} đã bị hủy do hết 5p.`);
+          console.log(`⏰ Booking ${booking._id} đã bị hủy do hết hạn giữ ghế.`);
         }
       } catch (err) {
         console.error("❌ Lỗi rollback:", err);
       }
-    }, 1 * 60 * 1000);
+    }, 5 * 60 * 1000);
 
-    return res.status(201).json({ 
-      message: "Đã giữ ghế trong 5 phút. Vui lòng thanh toán để xác nhận.", 
-      booking 
+    return res.status(201).json({
+      message: "Đã giữ ghế trong 5 phút. Vui lòng thanh toán để xác nhận.",
+      booking
     });
   } catch (error) {
     return res.status(500).json({ message: "Lỗi server", error: error.message });
@@ -248,11 +132,49 @@ export const reserveSeats = async (req, res) => {
 };
 
 /**
- * Xác nhận thanh toán (confirm)
+ * Update booking (cập nhật ghế, tổng tiền)
  */
+export const updateBooking = async (req, res) => {
+  try {
+    const { seats, totalPrice, status } = req.body;
+    const booking = await bookingModel.findById(req.params.id);
+    if (!booking) return res.status(404).json({ message: "Booking không tồn tại" });
+
+    const showtime = await showtimeModel.findById(booking.showtime);
+    if (!showtime) return res.status(404).json({ message: "Showtime không tồn tại" });
+
+    // 🔄 Giải phóng ghế cũ
+    showtime.seats.forEach(seat => {
+      if (booking.seats.includes(seat.seatNumber)) {
+        seat.isBooked = false;
+      }
+    });
+
+    // 🔑 Gán ghế mới
+    if (seats) {
+      booking.seats = seats;
+      showtime.seats.forEach(seat => {
+        if (seats.includes(seat.seatNumber)) {
+          seat.isBooked = true;
+        }
+      });
+    }
+
+    if (totalPrice !== undefined) booking.totalPrice = totalPrice;
+    if (status) booking.status = status;
+
+    await booking.save();
+    await showtime.save();
+
+    res.json({ message: "Booking updated", booking });
+  } catch (error) {
+    res.status(500).json({ message: "Lỗi server", error: error.message });
+  }
+};
+
 export const confirmBooking = async (req, res) => {
   try {
-    const booking = await bookingModel.findById(req.params.id);
+    const booking = await bookingModel.findById(req.params.id).populate("showtime");
     if (!booking) return res.status(404).json({ message: "Booking không tồn tại" });
 
     if (booking.status === "paid") {
@@ -266,28 +188,50 @@ export const confirmBooking = async (req, res) => {
     booking.status = "paid";
     await booking.save();
 
-    return res.json({ message: "Thanh toán thành công, booking đã được xác nhận", booking });
+    const showtime = await showtimeModel.findById(booking.showtime._id);
+    if (showtime) {
+      showtime.seats.forEach(seat => {
+        if (booking.seats.includes(seat.seatNumber)) {
+          seat.isBooked = true; // lock tất cả ghế trong booking
+        }
+      });
+      await showtime.save();
+    }
+
+    res.json({ message: "Thanh toán thành công", booking });
   } catch (error) {
-    return res.status(500).json({ message: "Lỗi server", error: error.message });
+    res.status(500).json({ message: "Lỗi server", error: error.message });
   }
 };
 
+
+
+/**
+ * Hủy booking
+ */
 export const cancelBooking = async (req, res) => {
   try {
     const booking = await bookingModel.findById(req.params.id);
-    if (!booking) {
-      return res.status(404).json({ message: "Booking not found" });
-    }
+    if (!booking) return res.status(404).json({ message: "Booking không tồn tại" });
 
     if (booking.status === "paid") {
       return res.status(400).json({ message: "Không thể xóa booking đã thanh toán" });
     }
 
-    await bookingModel.findByIdAndDelete(req.params.id);
+    // Trả lại ghế
+    const st = await showtimeModel.findById(booking.showtime);
+    if (st) {
+      st.seats.forEach(seat => {
+        if (booking.seats.includes(seat.seatNumber)) {
+          seat.isBooked = false;
+        }
+      });
+      await st.save();
+    }
 
-    res.json({ message: "Booking deleted successfully" });
+    await booking.deleteOne();
+    res.json({ message: "Booking cancelled" });
   } catch (err) {
-    console.error("❌ Delete booking error:", err);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 };

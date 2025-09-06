@@ -2,6 +2,24 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import userModel from "../models/userModel.js";
 import bookingModel from "../models/bookingModel.js";
+import passport from "passport";
+
+export const googleAuth = passport.authenticate("google", { scope: ["profile", "email"] });
+
+export const googleCallback = (req, res) => {
+  const token = jwt.sign({ id: req.user._id }, process.env.JWT_SECRET, {
+    expiresIn: "7d",
+  });
+
+  res.cookie("token", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+  res.redirect("http://localhost:5173/login");
+};
+
 
 
 export const register = async (req, res) => {

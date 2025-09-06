@@ -49,14 +49,21 @@ const TicketFooter = ({ movie, cinema, room, selectedSeats = [], allSeats = [], 
         };
 
         if (bookingId) {
-          // update booking nếu đã có
-          await axios.put(`http://localhost:4000/booking/${bookingId}`, body);
+          await axios.put(`http://localhost:4000/booking/${bookingId}`, {
+            seats: selectedSeats,
+            totalPrice: total
+          });
         } else {
-          // tạo mới
-          const res = await axios.post("http://localhost:4000/booking", body);
-          setBookingId(res.data.booking._id || res.data.booking.id);
-          setTimeLeft(300); // reset countdown 5 phút
+          const res = await axios.post("http://localhost:4000/booking", {
+            user: user._id || user.id,
+            showtime: showtimeId,
+            seats: selectedSeats,
+            totalPrice: total,
+          });
+          setBookingId(res.data.booking._id);
+          setTimeLeft(300);
         }
+
       } catch (err) {
         console.error("❌ Lỗi giữ ghế:", err);
         alert(
